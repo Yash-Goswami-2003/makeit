@@ -1,0 +1,48 @@
+name: EAS Build Trigger
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: 'Platform to build (android or ios)'
+        required: true
+        default: 'android'
+      profile:
+        description: 'Build profile (e.g., preview, production)'
+        required: true
+        default: 'preview'
+      extraArgs:
+        description: 'Extra EAS CLI args (e.g., --non-interactive)'
+        required: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest  # GitHub's Linux runner (free)
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4  # Pulls your latest code from the repo
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'  # Match your project's Node version (check package.json)
+
+      - name: Install dependencies
+        run: npm ci  # Cleaner than npm install; uses package-lock.json
+
+      - name: Install EAS CLI
+        run: npm install -g eas-cli  # Installs EAS globally in the runner
+
+      - name: Run EAS Build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}  # We'll set this secret in Step 2
+        run: |
+          eas build --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} ${{ inputs.extraArgs }} --no-wait
+          # --no-wait: Starts build without blocking the workflow (build runs in Expo cloud)
+          # Add --local if you want local build (but needs more setup for Android tools)
+
+      - name: Notify on failure (optional)
+        if: failure()
+        run: echo "Build failed! Check Expo dashboard."
+        # You could add Slack/Discord notifications here if needed
